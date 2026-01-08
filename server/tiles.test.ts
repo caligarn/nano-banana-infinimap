@@ -145,7 +145,7 @@ describe("Tile Generation", () => {
       // Should not be an authentication error
       expect(error.message).not.toContain("UNAUTHORIZED");
     }
-  });
+  }, 60000); // 60 second timeout for AI generation
 
   it("should validate prompt length", async () => {
     const ctx = createTestContext();

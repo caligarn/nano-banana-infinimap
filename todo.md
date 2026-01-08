@@ -79,3 +79,12 @@
 - [x] Verify default tile creation
 - [x] Check tRPC image loading endpoint
 - [x] Improved fallback tile generation with colorful gradients
+
+
+## Fal.ai Integration
+- [x] Request FAL_AI_API_KEY from user
+- [x] Replace Gemini image generation with Flux Schnell
+- [x] Implement fal.ai API client
+- [x] Update tile generation to use Flux Schnell
+- [x] Test real AI image generation end-to-end
+- [x] Update README with fal.ai information

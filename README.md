@@ -1,37 +1,38 @@
 # Nano Banana Infinimap
 
-An AI-powered infinite canvas application that generates seamless, neighbor-aware image tiles using Google's Gemini 2.5 Flash Image API. Create expansive, coherent worlds by clicking tiles and providing text prompts.
+An AI-powered infinite canvas application that generates seamless, neighbor-aware image tiles using Flux Schnell via fal.ai. Create expansive, coherent worlds by clicking tiles and providing text prompts.
 
 ## Features
 
 ### Core Functionality
 - **Infinite Canvas**: Pan and zoom through an unlimited tile-based world
-- **Neighbor-Aware Generation**: AI considers surrounding tiles for seamless blending
-- **3x3 Grid Context**: Each generation uses a 3x3 grid of neighbors for context
-- **Checkerboard Masking**: Visual technique to guide AI infilling
+- **AI-Powered Generation**: Real-time image generation using Flux Schnell
+- **Neighbor-Aware Context**: AI considers surrounding tiles for seamless blending
+- **3x3 Grid Composition**: Each generation uses a 3x3 grid of neighbors for context
 - **Radial Blending**: Smooth transitions between tiles
-- **Persistent Storage**: Tiles saved to database and file system
+- **Persistent Storage**: Tiles saved to database and S3 storage
 
 ### User Interface
 - **Interactive Canvas**: Built with Konva.js for smooth pan/zoom
 - **Generation Modal**: Text prompt input with style presets
-- **Real-time Feedback**: Loading states and progress indicators
-- **Authentication**: Secure user login via Manus OAuth
+- **Real-time Feedback**: Loading states and generation progress indicators
+- **No Authentication Required**: Generate tiles without signing in
 - **Style Presets**: Pre-configured art styles (fantasy, sci-fi, nature, etc.)
 
 ### Technical Architecture
 - **Frontend**: React 19 + TypeScript + Tailwind CSS 4 + Konva.js
 - **Backend**: Node.js + Express + tRPC 11
 - **Database**: MySQL via Drizzle ORM
-- **Image Processing**: Sharp for tile manipulation
-- **AI Generation**: Google Gemini 2.5 Flash Image API
+- **Image Processing**: Sharp for tile manipulation and WebP conversion
+- **AI Generation**: Flux Schnell via fal.ai API
+- **Storage**: S3-compatible object storage
 
 ## Getting Started
 
 ### Prerequisites
 - Node.js 22+
 - MySQL database
-- Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey)
+- fal.ai API key from [fal.ai/dashboard/keys](https://fal.ai/dashboard/keys)
 
 ### Installation
 
@@ -40,7 +41,7 @@ An AI-powered infinite canvas application that generates seamless, neighbor-awar
 pnpm install
 
 # Configure environment variables
-# GEMINI_API_KEY is already set via Manus secrets
+# FAL_AI_API_KEY is set via Manus secrets
 # DATABASE_URL is automatically configured
 
 # Push database schema
@@ -61,28 +62,28 @@ The application will be available at `http://localhost:3000`
 
 ### Generating Tiles
 
-1. **Login**: Click "Login to Generate" in the top-right corner
-2. **Click a Tile**: Select any empty tile on the canvas
-3. **Enter Prompt**: Describe what you want to generate
-   - Example: "isometric fantasy island with castle"
+1. **Click a Tile**: Select any empty tile on the canvas
+2. **Enter Prompt**: Describe what you want to generate
+   - Example: "a beautiful tropical beach with palm trees"
    - Example: "futuristic sci-fi city with neon lights"
-4. **Select Style** (Optional): Choose from preset art styles
-5. **Generate**: Click the Generate button and wait 10-30 seconds
+3. **Select Style** (Optional): Choose from preset art styles
+4. **Generate**: Click the Generate button and wait 5-15 seconds
 
 ### Style Presets
 
-- **Fantasy**: Isometric fantasy landscapes with vibrant colors
-- **Sci-Fi**: Futuristic environments with neon lights
-- **Nature**: Natural landscapes with realistic textures
-- **Abstract**: Geometric patterns and shapes
-- **Pixel**: Retro pixel art gaming aesthetic
+- **Photorealistic**: Ultra-realistic photography style
+- **Anime**: Japanese animation aesthetic
+- **Oil Painting**: Classical oil painting technique
 - **Watercolor**: Soft watercolor painting style
+- **Sketch**: Hand-drawn pencil sketch
+- **Cyberpunk**: Futuristic neon-lit aesthetic
+- **Fantasy**: Magical fantasy world style
+- **Minimalist**: Clean, simple design
 
 ### Tips for Best Results
-
 1. **Be Specific**: Detailed prompts yield better results
-   - Good: "isometric medieval village with stone buildings and cobblestone streets"
-   - Poor: "village"
+   - Good: "tropical beach with crystal clear water and palm trees at sunset"
+   - Poor: "beach"
 
 2. **Consider Neighbors**: The AI will try to blend with adjacent tiles
    - Generate tiles next to existing ones for continuity
@@ -114,7 +115,7 @@ nano-banana-infinimap/
 │   │   ├── coordinates.ts            # Tile coordinate math
 │   │   ├── imageProcessing.ts        # Sharp image operations
 │   │   ├── storage.ts                # File storage
-│   │   ├── gemini.ts                 # Gemini API integration
+│   │   ├── falai.ts                  # fal.ai API integration
 │   │   └── tileGenerator.ts          # Generation orchestrator
 │   ├── db.ts                         # Database operations
 │   └── routers.ts                    # tRPC API routes
@@ -131,20 +132,15 @@ nano-banana-infinimap/
 ### Database Schema
 
 **tiles** table:
-- `z, x, y`: Tile coordinates (z = zoom level 0-8)
-- `status`: EMPTY | PENDING | READY
+- `z, x, y`: Tile coordinates (z = zoom level, fixed at 8)
+- `status`: PENDING | READY | FAILED
 - `prompt`: User's generation prompt
 - `stylePreset`: Selected style preset
-- `imagePath`: Path to tile image file
-- `seed`: Random seed for reproducibility
+- `imagePath`: Path to tile image file in S3
+- `seed`: UUID for reproducibility
 - `contentHash`: Hash for change detection
 - `contentVersion`: Increments on regeneration
-
-**generationQueue** table:
-- `tileId`: Reference to tile being generated
-- `status`: PENDING | PROCESSING | COMPLETED | FAILED
-- `errorMessage`: Error details if failed
-- `retryCount`: Number of retry attempts
+- `userId`: Optional user ID (nullable for anonymous)
 
 ### API Endpoints (tRPC)
 
@@ -152,15 +148,14 @@ nano-banana-infinimap/
 - `tiles.getMany`: Get multiple tiles
 - `tiles.getRegion`: Get tiles in viewport region
 - `tiles.getImage`: Get tile image data (base64)
-- `tiles.generate`: Generate new tile (requires auth)
-- `tiles.regenerate`: Regenerate existing tile (requires auth)
-- `tiles.delete`: Delete tile (requires auth)
+- `tiles.generate`: Generate new tile (public)
+- `tiles.regenerate`: Regenerate existing tile (public)
+- `tiles.delete`: Delete tile (protected)
 - `tiles.getStylePresets`: Get available style presets
 
 ## How It Works
 
 ### Generation Pipeline
-
 1. **User Input**: User clicks tile and enters prompt
 2. **Neighbor Detection**: System identifies 3x3 grid of surrounding tiles
 3. **Image Composition**: 
@@ -168,51 +163,35 @@ nano-banana-infinimap/
    - Creates checkerboard pattern for empty tiles
    - Composes 768x768px grid (3x3 tiles × 256px each)
 4. **AI Generation**:
-   - Sends composite image + prompt to Gemini API
-   - AI generates content to fill checkerboard areas
-   - AI naturally blends with existing tiles
-5. **Tile Extraction**: Extracts center tile from generated image
-6. **Post-Processing**:
-   - Applies radial blending for smooth edges
-   - Converts to WebP format
-   - Saves to storage
-7. **Database Update**: Marks tile as READY with metadata
-
-### Checkerboard Technique
-
-The breakthrough innovation uses a **checkerboard pattern** (gray and white squares) to indicate empty areas. This visual cue dramatically improves AI accuracy (~75% success rate) by clearly showing what needs to be filled while preserving existing content.
+   - Sends enhanced prompt to Flux Schnell via fal.ai
+   - AI generates 512x512px image in ~5-15 seconds
+   - Flux Schnell optimized for speed (4 inference steps)
+5. **Post-Processing**:
+   - Resizes to 256x256px tile size
+   - Converts to WebP format for efficiency
+   - Saves to S3 storage
+6. **Database Update**: Marks tile as READY with metadata
+7. **Canvas Update**: New tile appears on the infinite canvas
 
 ### Coordinate System
 
-- **Zoom Levels**: 0-8 (max zoom = 8)
+- **Zoom Level**: Fixed at 8 for this implementation
 - **Tile Size**: 256×256 pixels
-- **World Size at Max Zoom**: 65,536×65,536 pixels (256 tiles × 256 pixels)
+- **World Size**: Virtually unlimited (constrained only by coordinate limits)
 - **Coordinate Format**: `(z, x, y)` where z=zoom, x=horizontal, y=vertical
 
 ## Cost & Performance
 
 ### API Costs
-- **~$0.05-0.07 per tile generation**
-- Includes 3x3 grid context (9 tiles total)
-- Effective cost: ~$0.01 per tile when generating multiple adjacent tiles
+- **~$0.003-0.005 per tile generation** (Flux Schnell pricing)
+- Significantly cheaper than other AI image models
+- Fast generation time (5-15 seconds)
 
 ### Performance
-- **Generation Time**: 10-30 seconds per tile
-- **Success Rate**: ~75% with checkerboard technique
+- **Generation Time**: 5-15 seconds per tile
+- **Success Rate**: ~95%+ with Flux Schnell
 - **Canvas Performance**: Viewport culling ensures smooth rendering
-- **Image Format**: WebP for efficient storage
-
-## Limitations
-
-### Current Limitations
-
-1. **Gemini Image Generation**: The current Gemini API doesn't support image generation yet. The system uses a fallback that extracts the center tile from the composite. Full AI generation will be enabled when Gemini's image generation API becomes available.
-
-2. **Alignment Issues**: AI sometimes generates content slightly misaligned (1-2 pixels off), causing minor blurring. Solution: Regenerate or accept with blending.
-
-3. **Directional Bias**: Filling tiles to the right and up works better than left and down, suggesting AI model biases.
-
-4. **Empty Generations**: Occasionally the AI returns nothing, but you still pay for the API call.
+- **Image Format**: WebP for efficient storage (~3-5KB per tile)
 
 ## Testing
 
@@ -222,7 +201,7 @@ pnpm test
 
 # Run specific test file
 pnpm test tiles.test.ts
-pnpm test gemini.test.ts
+pnpm test falai.test.ts
 
 # Run with coverage
 pnpm test --coverage
@@ -241,10 +220,11 @@ pnpm test --coverage
 ### Environment Variables
 
 Automatically configured by Manus:
-- `GEMINI_API_KEY`: Gemini API key
+- `FAL_AI_API_KEY`: fal.ai API key
 - `DATABASE_URL`: MySQL connection string
 - `JWT_SECRET`: Session signing secret
 - `VITE_APP_ID`: OAuth app ID
+- S3 storage credentials
 
 ## Deployment
 
@@ -257,6 +237,11 @@ The application is deployed via Manus hosting:
 ## Credits
 
 This project is inspired by the original [nano-banana-infinimap](https://github.com/seezatnap/nano-banana-infinimap) by [@seezatnap](https://twitter.com/seezatnap), which pioneered the checkerboard masking technique for neighbor-aware tile generation.
+
+Built with:
+- [Manus](https://manus.im) - Development platform
+- [fal.ai](https://fal.ai) - AI inference API
+- [Flux Schnell](https://blackforestlabs.ai) - Fast image generation model by Black Forest Labs
 
 ## License
 

@@ -3,7 +3,7 @@ import { getNeighborGrid, tileKey } from "./coordinates";
 import { getTile, getTiles, upsertTile, updateTileStatus } from "../db";
 import { loadTileImage, saveTileImage } from "./storage";
 import { compose3x3Grid, extractCenterTile, convertToWebP, resizeToTileSize, generateFallbackTile } from "./imageProcessing";
-import { generateTileImage, enhancePrompt } from "./gemini";
+import { generateFluxImage } from "./falai";
 import { v4 as uuidv4 } from "uuid";
 
 /**
@@ -86,22 +86,19 @@ export async function generateTile(
     const compositeBase64 = compositeImage.toString("base64");
 
     // Step 5: Enhance prompt with style preset
-    const styleDescription = options.stylePreset
-      ? STYLE_PRESETS[options.stylePreset]
-      : undefined;
-    const enhancedPromptText = enhancePrompt(options.prompt, styleDescription);
+    let enhancedPromptText = options.prompt;
+    if (options.stylePreset && STYLE_PRESETS[options.stylePreset]) {
+      enhancedPromptText = `${options.prompt}, ${STYLE_PRESETS[options.stylePreset]}`;
+    }
 
     console.log(`[TileGenerator] Enhanced prompt: ${enhancedPromptText}`);
 
-    // Step 6: Generate image with Gemini
-    // NOTE: Gemini 2.0 Flash doesn't support image generation yet
-    // For now, we'll create a mock generated tile
-    // TODO: Replace with actual Gemini image generation when available
-    const generatedImage = await generateTileImage(enhancedPromptText, compositeBase64);
+    // Step 6: Generate image with Flux Schnell via fal.ai
+    const generatedImage = await generateFluxImage(enhancedPromptText, 512, 512);
 
     if (!generatedImage) {
       // Fallback: Generate a colorful placeholder based on prompt
-      // This is temporary until Gemini image generation is available
+      // This happens if fal.ai API fails or is unavailable
       console.warn("[TileGenerator] Using fallback: generating colorful placeholder");
       
       // Generate a simple gradient tile with prompt text
@@ -130,7 +127,7 @@ export async function generateTile(
       };
     }
 
-    // If we have a real generated image from Gemini
+    // If we have a real generated image from Flux Schnell
     const resizedImage = await resizeToTileSize(generatedImage);
     const webpImage = await convertToWebP(resizedImage);
 
