@@ -1,7 +1,8 @@
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { InsertUser, users, tiles, InsertTile, Tile, generationQueue, InsertGenerationJob } from "../drizzle/schema";
 import { ENV } from './_core/env';
+import { TileCoordinate } from "@shared/types";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
@@ -89,4 +90,167 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+// ============================================================================
+// Tile Management Functions
+// ============================================================================
+
+/**
+ * Get a tile by its coordinates
+ */
+export async function getTile(coord: TileCoordinate): Promise<Tile | null> {
+  const db = await getDb();
+  if (!db) return null;
+
+  const result = await db
+    .select()
+    .from(tiles)
+    .where(and(eq(tiles.z, coord.z), eq(tiles.x, coord.x), eq(tiles.y, coord.y)))
+    .limit(1);
+
+  return result.length > 0 ? result[0] : null;
+}
+
+/**
+ * Get multiple tiles by coordinates
+ */
+export async function getTiles(coords: TileCoordinate[]): Promise<Tile[]> {
+  const db = await getDb();
+  if (!db) return [];
+
+  const results: Tile[] = [];
+  for (const coord of coords) {
+    const tile = await getTile(coord);
+    if (tile) results.push(tile);
+  }
+  return results;
+}
+
+/**
+ * Create or update a tile
+ */
+export async function upsertTile(tile: InsertTile): Promise<Tile> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const existing = await getTile({ z: tile.z, x: tile.x, y: tile.y });
+
+  if (existing) {
+    // Update existing tile
+    const updateData: Partial<InsertTile> = {
+      status: tile.status ?? existing.status,
+      prompt: tile.prompt ?? existing.prompt,
+      stylePreset: tile.stylePreset ?? existing.stylePreset,
+      imagePath: tile.imagePath ?? existing.imagePath,
+      seed: tile.seed ?? existing.seed,
+      contentHash: tile.contentHash ?? existing.contentHash,
+      contentVersion: tile.contentVersion ?? existing.contentVersion,
+      userId: tile.userId ?? existing.userId,
+    };
+
+    await db
+      .update(tiles)
+      .set(updateData)
+      .where(and(eq(tiles.z, tile.z), eq(tiles.x, tile.x), eq(tiles.y, tile.y)));
+
+    return (await getTile({ z: tile.z, x: tile.x, y: tile.y }))!;
+  } else {
+    // Insert new tile
+    await db.insert(tiles).values(tile);
+    return (await getTile({ z: tile.z, x: tile.x, y: tile.y }))!;
+  }
+}
+
+/**
+ * Update tile status
+ */
+export async function updateTileStatus(
+  coord: TileCoordinate,
+  status: "EMPTY" | "PENDING" | "READY"
+): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+
+  await db
+    .update(tiles)
+    .set({ status })
+    .where(and(eq(tiles.z, coord.z), eq(tiles.x, coord.x), eq(tiles.y, coord.y)));
+}
+
+/**
+ * Delete a tile
+ */
+export async function deleteTile(coord: TileCoordinate): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+
+  await db
+    .delete(tiles)
+    .where(and(eq(tiles.z, coord.z), eq(tiles.x, coord.x), eq(tiles.y, coord.y)));
+}
+
+/**
+ * Get all tiles in a specific region
+ */
+export async function getTilesInRegion(
+  z: number,
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number
+): Promise<Tile[]> {
+  const db = await getDb();
+  if (!db) return [];
+
+  // For simplicity, fetch all and filter (can be optimized with proper SQL)
+  const allTiles = await db.select().from(tiles).where(eq(tiles.z, z));
+
+  return allTiles.filter(
+    (tile) => tile.x >= minX && tile.x <= maxX && tile.y >= minY && tile.y <= maxY
+  );
+}
+
+// ============================================================================
+// Generation Queue Functions
+// ============================================================================
+
+/**
+ * Create a generation job
+ */
+export async function createGenerationJob(tileId: number): Promise<number> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const result = await db.insert(generationQueue).values({
+    tileId,
+    status: "PENDING",
+    retryCount: 0,
+  });
+
+  return Number(result[0].insertId);
+}
+
+/**
+ * Update generation job status
+ */
+export async function updateGenerationJobStatus(
+  jobId: number,
+  status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED",
+  errorMessage?: string
+): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+
+  const updateData: any = { status };
+
+  if (status === "PROCESSING") {
+    updateData.startedAt = new Date();
+  } else if (status === "COMPLETED" || status === "FAILED") {
+    updateData.completedAt = new Date();
+  }
+
+  if (errorMessage) {
+    updateData.errorMessage = errorMessage;
+  }
+
+  await db.update(generationQueue).set(updateData).where(eq(generationQueue.id, jobId));
+}
