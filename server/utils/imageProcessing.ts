@@ -169,3 +169,40 @@ export async function createDefaultTile(): Promise<Buffer> {
     .png()
     .toBuffer();
 }
+
+/**
+ * Generate a colorful fallback tile based on prompt and seed
+ * Used when AI image generation is not available
+ */
+export async function generateFallbackTile(prompt: string, seed: string): Promise<Buffer> {
+  // Generate deterministic colors from seed
+  const hash = seed.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+  const hue1 = (hash % 360);
+  const hue2 = ((hash * 137) % 360); // Golden angle for nice color harmony
+  
+  // Truncate prompt for display
+  const displayPrompt = prompt.length > 40 ? prompt.substring(0, 37) + '...' : prompt;
+  
+  const svg = `
+    <svg width="${TILE_SIZE}" height="${TILE_SIZE}" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" style="stop-color:hsl(${hue1}, 70%, 60%);stop-opacity:1" />
+          <stop offset="100%" style="stop-color:hsl(${hue2}, 70%, 40%);stop-opacity:1" />
+        </linearGradient>
+      </defs>
+      <rect fill="url(#grad)" width="${TILE_SIZE}" height="${TILE_SIZE}"/>
+      <rect fill="rgba(0,0,0,0.3)" x="10" y="${TILE_SIZE - 60}" width="${TILE_SIZE - 20}" height="50" rx="5"/>
+      <text x="${TILE_SIZE / 2}" y="${TILE_SIZE - 35}" 
+            font-family="Arial" font-size="12" fill="white" 
+            text-anchor="middle" font-weight="bold">Generated Tile</text>
+      <text x="${TILE_SIZE / 2}" y="${TILE_SIZE - 20}" 
+            font-family="Arial" font-size="10" fill="rgba(255,255,255,0.8)" 
+            text-anchor="middle">${displayPrompt.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</text>
+    </svg>
+  `;
+
+  return sharp(Buffer.from(svg))
+    .png()
+    .toBuffer();
+}

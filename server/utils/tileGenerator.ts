@@ -2,7 +2,7 @@ import { TileCoordinate, STYLE_PRESETS, StylePresetKey } from "@shared/types";
 import { getNeighborGrid, tileKey } from "./coordinates";
 import { getTile, getTiles, upsertTile, updateTileStatus } from "../db";
 import { loadTileImage, saveTileImage } from "./storage";
-import { compose3x3Grid, extractCenterTile, convertToWebP, resizeToTileSize } from "./imageProcessing";
+import { compose3x3Grid, extractCenterTile, convertToWebP, resizeToTileSize, generateFallbackTile } from "./imageProcessing";
 import { generateTileImage, enhancePrompt } from "./gemini";
 import { v4 as uuidv4 } from "uuid";
 
@@ -100,12 +100,13 @@ export async function generateTile(
     const generatedImage = await generateTileImage(enhancedPromptText, compositeBase64);
 
     if (!generatedImage) {
-      // Fallback: Use the composite image and extract center
+      // Fallback: Generate a colorful placeholder based on prompt
       // This is temporary until Gemini image generation is available
-      console.warn("[TileGenerator] Using fallback: extracting center from composite");
-      const centerTile = await extractCenterTile(compositeImage);
-      const resizedTile = await resizeToTileSize(centerTile);
-      const webpTile = await convertToWebP(resizedTile);
+      console.warn("[TileGenerator] Using fallback: generating colorful placeholder");
+      
+      // Generate a simple gradient tile with prompt text
+      const fallbackTile = await generateFallbackTile(options.prompt, seed);
+      const webpTile = await convertToWebP(fallbackTile);
 
       // Step 7: Save the generated tile
       const imagePath = await saveTileImage(coord, webpTile);

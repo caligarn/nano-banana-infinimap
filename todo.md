@@ -71,3 +71,11 @@
 
 ## Bug Fixes
 - [x] Fix Select component error - remove empty string SelectItem value
+
+
+## Critical Bugs
+- [x] Fix tile images not displaying - showing checkerboard instead
+- [x] Debug tile generation and storage
+- [x] Verify default tile creation
+- [x] Check tRPC image loading endpoint
+- [x] Improved fallback tile generation with colorful gradients

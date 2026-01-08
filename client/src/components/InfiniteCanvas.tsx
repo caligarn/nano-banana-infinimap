@@ -1,10 +1,9 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { Stage, Layer, Rect, Image as KonvaImage, Text } from "react-konva";
 import { TileCoordinate, TILE_SIZE, MAX_ZOOM } from "@shared/types";
-import { tileKey, tileToWorld, worldToTile, getVisibleTiles } from "@/lib/canvas";
+import { tileKey, tileToWorld, getVisibleTiles } from "@/lib/canvas";
 import { trpc } from "@/lib/trpc";
 import Konva from "konva";
-import { toast } from "sonner";
 
 interface InfiniteCanvasProps {
   onTileClick?: (coord: TileCoordinate) => void;
@@ -19,8 +18,6 @@ export default function InfiniteCanvas({ onTileClick, onTileRightClick }: Infini
   const [zoom, setZoom] = useState(MAX_ZOOM);
   const [visibleTiles, setVisibleTiles] = useState<TileCoordinate[]>([]);
   const [tileImages, setTileImages] = useState<Map<string, HTMLImageElement>>(new Map());
-  const [loadingTiles, setLoadingTiles] = useState<Set<string>>(new Set());
-  const utils = trpc.useUtils();
 
   // Handle window resize
   useEffect(() => {
@@ -44,49 +41,46 @@ export default function InfiniteCanvas({ onTileClick, onTileRightClick }: Infini
     setVisibleTiles(tiles);
   }, [stagePos, stageSize, stageScale, zoom]);
 
-  // Load tile images
+  // Load tile images when visible tiles change
   useEffect(() => {
-    const loadTiles = async () => {
-      for (const tile of visibleTiles) {
-        const key = tileKey(tile);
-        if (tileImages.has(key) || loadingTiles.has(key)) continue;
+    const loadTileImage = async (tile: TileCoordinate) => {
+      const key = tileKey(tile);
+      
+      // Skip if already loaded
+      if (tileImages.has(key)) return;
 
-        setLoadingTiles((prev) => new Set(prev).add(key));
-
-        try {
-          const result = await utils.tiles.getImage.fetch(tile);
+      try {
+        // Fetch tile image from backend
+        const response = await fetch(
+          `/api/trpc/tiles.getImage?input=${encodeURIComponent(
+            JSON.stringify({ json: tile })
+          )}`
+        );
+        
+        const data = await response.json();
+        
+        if (data.result?.data?.json) {
+          const { data: imageData, mimeType } = data.result.data.json;
           const img = new window.Image();
-          img.src = `data:${result.mimeType};base64,${result.data}`;
+          img.src = `data:${mimeType};base64,${imageData}`;
           
           img.onload = () => {
             setTileImages((prev) => new Map(prev).set(key, img));
-            setLoadingTiles((prev) => {
-              const next = new Set(prev);
-              next.delete(key);
-              return next;
-            });
           };
 
           img.onerror = () => {
             console.error(`Failed to load tile image: ${key}`);
-            setLoadingTiles((prev) => {
-              const next = new Set(prev);
-              next.delete(key);
-              return next;
-            });
           };
-        } catch (error) {
-          console.error(`Error loading tile ${key}:`, error);
-          setLoadingTiles((prev) => {
-            const next = new Set(prev);
-            next.delete(key);
-            return next;
-          });
         }
+      } catch (error) {
+        console.error(`Error loading tile ${key}:`, error);
       }
     };
 
-    loadTiles();
+    // Load all visible tiles
+    visibleTiles.forEach((tile) => {
+      loadTileImage(tile);
+    });
   }, [visibleTiles]);
 
   // Handle wheel zoom
@@ -157,7 +151,6 @@ export default function InfiniteCanvas({ onTileClick, onTileRightClick }: Infini
             const worldPos = tileToWorld(tile);
             const key = tileKey(tile);
             const image = tileImages.get(key);
-            const isLoading = loadingTiles.has(key);
 
             return (
               <React.Fragment key={key}>
@@ -167,7 +160,7 @@ export default function InfiniteCanvas({ onTileClick, onTileRightClick }: Infini
                   y={worldPos.y}
                   width={TILE_SIZE}
                   height={TILE_SIZE}
-                  fill={isLoading ? "#444" : "#333"}
+                  fill="#333"
                   stroke="#555"
                   strokeWidth={1}
                   onClick={(e) => handleTileClick(tile, e)}
@@ -184,17 +177,6 @@ export default function InfiniteCanvas({ onTileClick, onTileRightClick }: Infini
                     image={image}
                     onClick={(e) => handleTileClick(tile, e)}
                     onContextMenu={(e) => handleTileClick(tile, e)}
-                  />
-                )}
-
-                {/* Loading indicator */}
-                {isLoading && (
-                  <Text
-                    x={worldPos.x + TILE_SIZE / 2 - 30}
-                    y={worldPos.y + TILE_SIZE / 2 - 10}
-                    text="Loading..."
-                    fontSize={14}
-                    fill="#999"
                   />
                 )}
 
@@ -217,6 +199,7 @@ export default function InfiniteCanvas({ onTileClick, onTileRightClick }: Infini
         <div>Zoom: {zoom}</div>
         <div>Scale: {stageScale.toFixed(2)}x</div>
         <div>Tiles: {visibleTiles.length}</div>
+        <div>Loaded: {tileImages.size}</div>
         <div className="text-xs text-gray-400 mt-2">
           Scroll to zoom • Drag to pan • Click tile to generate
         </div>
