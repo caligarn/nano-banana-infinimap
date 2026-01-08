@@ -67,3 +67,7 @@
 - [x] Remove login requirement from frontend tile click handler
 - [x] Update UI to remove login button and auth checks
 - [x] Test anonymous tile generation
+
+
+## Bug Fixes
+- [x] Fix Select component error - remove empty string SelectItem value

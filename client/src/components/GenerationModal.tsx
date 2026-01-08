@@ -23,17 +23,17 @@ export default function GenerationModal({
   onSuccess,
 }: GenerationModalProps) {
   const [prompt, setPrompt] = useState("");
-  const [stylePreset, setStylePreset] = useState<string>("");
+  const [stylePreset, setStylePreset] = useState<string | undefined>(undefined);
 
   const { data: stylePresets } = trpc.tiles.getStylePresets.useQuery();
   const generateMutation = trpc.tiles.generate.useMutation({
-    onSuccess: () => {
-      toast.success("Tile generated successfully!");
-      onOpenChange(false);
-      setPrompt("");
-      setStylePreset("");
-      onSuccess?.();
-    },
+      onSuccess: () => {
+        toast.success("Tile generated successfully!");
+        onOpenChange(false);
+        setPrompt("");
+        setStylePreset(undefined);
+        onSuccess?.();
+      },
     onError: (error) => {
       toast.error(`Generation failed: ${error.message}`);
     },
@@ -51,7 +51,7 @@ export default function GenerationModal({
       x: tileCoord.x,
       y: tileCoord.y,
       prompt: prompt.trim(),
-      stylePreset: stylePreset || undefined,
+      stylePreset: stylePreset && stylePreset !== "none" ? stylePreset : undefined,
     });
   };
 
@@ -84,12 +84,12 @@ export default function GenerationModal({
 
           <div className="space-y-2">
             <Label htmlFor="style">Style Preset (Optional)</Label>
-            <Select value={stylePreset} onValueChange={setStylePreset} disabled={generateMutation.isPending}>
+            <Select value={stylePreset} onValueChange={(value) => setStylePreset(value === "none" ? undefined : value)} disabled={generateMutation.isPending}>
               <SelectTrigger id="style">
                 <SelectValue placeholder="Select a style preset" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">None</SelectItem>
+                <SelectItem value="none">None</SelectItem>
                 {stylePresets?.map((preset) => (
                   <SelectItem key={preset.key} value={preset.key}>
                     {preset.key.charAt(0).toUpperCase() + preset.key.slice(1)}
