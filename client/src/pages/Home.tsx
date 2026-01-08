@@ -23,11 +23,6 @@ export default function Home() {
   const [canvasKey, setCanvasKey] = useState(0);
 
   const handleTileClick = (coord: TileCoordinate) => {
-    if (!isAuthenticated) {
-      toast.error("Please log in to generate tiles");
-      return;
-    }
-
     setSelectedTile(coord);
     setGenerationModalOpen(true);
   };
@@ -67,7 +62,7 @@ export default function Home() {
           </div>
 
           <div className="flex items-center gap-2">
-            {isAuthenticated ? (
+            {isAuthenticated && (
               <>
                 <span className="text-white text-sm">{user?.name || user?.email}</span>
                 <Button
@@ -80,14 +75,6 @@ export default function Home() {
                   Logout
                 </Button>
               </>
-            ) : (
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => (window.location.href = getLoginUrl())}
-              >
-                Login to Generate
-              </Button>
             )}
           </div>
         </div>
@@ -118,7 +105,7 @@ export default function Home() {
             <div>
               <h3 className="font-semibold mb-2">How It Works</h3>
               <ul className="list-disc list-inside space-y-1 text-muted-foreground">
-                <li>Click any tile to generate AI-powered imagery</li>
+                <li>Click any tile to generate AI-powered imagery (no login required)</li>
                 <li>The AI considers neighboring tiles for seamless blending</li>
                 <li>Uses Gemini 2.5 Flash Image for generation</li>
                 <li>Scroll to zoom, drag to pan the infinite canvas</li>

@@ -116,7 +116,7 @@ describe("Tile Operations", () => {
 });
 
 describe("Tile Generation", () => {
-  it("should require authentication for generation", async () => {
+  it("should allow generation without authentication", async () => {
     // Create context without user
     const ctx: TrpcContext = {
       user: null,
@@ -131,14 +131,20 @@ describe("Tile Generation", () => {
 
     const caller = appRouter.createCaller(ctx);
 
-    await expect(
-      caller.tiles.generate({
+    // Should not throw authentication error
+    // May fail for other reasons (like Gemini API not available), but not auth
+    try {
+      await caller.tiles.generate({
         z: 8,
         x: 0,
         y: 0,
         prompt: "test prompt",
-      })
-    ).rejects.toThrow();
+      });
+      expect(true).toBe(true);
+    } catch (error: any) {
+      // Should not be an authentication error
+      expect(error.message).not.toContain("UNAUTHORIZED");
+    }
   });
 
   it("should validate prompt length", async () => {

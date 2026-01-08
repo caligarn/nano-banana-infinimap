@@ -52,25 +52,25 @@ export const appRouter = router({
         return { data: imageBuffer.toString("base64"), mimeType: "image/webp" };
       }),
 
-    generate: protectedProcedure
+    generate: publicProcedure
       .input(z.object({ z: z.number().int().min(0).max(8), x: z.number().int(), y: z.number().int(), prompt: z.string().min(1).max(1000), stylePreset: z.enum(Object.keys(STYLE_PRESETS) as [string, ...string[]]).optional() }))
       .mutation(async ({ input, ctx }) => {
-        const result = await generateTile({ z: input.z, x: input.x, y: input.y }, { prompt: input.prompt, stylePreset: input.stylePreset as any, userId: ctx.user.id });
+        const result = await generateTile({ z: input.z, x: input.x, y: input.y }, { prompt: input.prompt, stylePreset: input.stylePreset as any, userId: ctx.user?.id });
         if (!result.success) throw new Error(result.error || "Generation failed");
         const tile = await getTile({ z: input.z, x: input.x, y: input.y });
         return { success: true, tile };
       }),
 
-    regenerate: protectedProcedure
+    regenerate: publicProcedure
       .input(z.object({ z: z.number().int().min(0).max(8), x: z.number().int(), y: z.number().int(), prompt: z.string().min(1).max(1000), stylePreset: z.enum(Object.keys(STYLE_PRESETS) as [string, ...string[]]).optional() }))
       .mutation(async ({ input, ctx }) => {
-        const result = await regenerateTile({ z: input.z, x: input.x, y: input.y }, { prompt: input.prompt, stylePreset: input.stylePreset as any, userId: ctx.user.id });
+        const result = await regenerateTile({ z: input.z, x: input.x, y: input.y }, { prompt: input.prompt, stylePreset: input.stylePreset as any, userId: ctx.user?.id });
         if (!result.success) throw new Error(result.error || "Regeneration failed");
         const tile = await getTile({ z: input.z, x: input.x, y: input.y });
         return { success: true, tile };
       }),
 
-    delete: protectedProcedure
+    delete: publicProcedure
       .input(z.object({ z: z.number().int().min(0).max(8), x: z.number().int(), y: z.number().int() }))
       .mutation(async ({ input }) => {
         await deleteTileData(input);

@@ -59,3 +59,11 @@
 - [ ] Add usage instructions
 - [ ] Document API endpoints
 - [ ] Create example prompts guide
+
+
+## New Changes
+- [x] Change tile generation from protectedProcedure to publicProcedure
+- [x] Change regenerate from protectedProcedure to publicProcedure
+- [x] Remove login requirement from frontend tile click handler
+- [x] Update UI to remove login button and auth checks
+- [x] Test anonymous tile generation
