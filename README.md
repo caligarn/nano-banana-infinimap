@@ -1,4 +1,4 @@
-# Nano Banana Infinimap
+# HexNetok
 
 An AI-powered infinite canvas application that generates seamless, neighbor-aware image tiles using Flux Schnell via fal.ai. Create expansive, coherent worlds by clicking tiles and providing text prompts.
 

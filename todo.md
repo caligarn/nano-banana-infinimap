@@ -1,4 +1,4 @@
-# Nano Banana Infinimap - TODO
+# HexNetok - TODO
 
 ## Phase 1: Project Setup
 - [x] Install Konva.js and React Konva dependencies
@@ -88,3 +88,11 @@
 - [x] Update tile generation to use Flux Schnell
 - [x] Test real AI image generation end-to-end
 - [x] Update README with fal.ai information
+
+
+## Project Rename
+- [x] Update project name in package.json
+- [x] Update title in client/index.html
+- [x] Update title in Home.tsx
+- [x] Update README.md with new name
+- [x] VITE_APP_TITLE (built-in, cannot be modified via webdev_edit_secrets)

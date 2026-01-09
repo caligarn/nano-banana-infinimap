@@ -49,7 +49,7 @@ export default function Home() {
       <div className="absolute top-0 left-0 right-0 z-10 bg-gradient-to-b from-black/70 to-transparent">
         <div className="flex items-center justify-between p-4">
           <div className="flex items-center gap-4">
-            <h1 className="text-2xl font-bold text-white">Nano Banana Infinimap</h1>
+            <h1 className="text-2xl font-bold text-white">HexNetok</h1>
             <Button
               variant="ghost"
               size="sm"
@@ -95,7 +95,7 @@ export default function Home() {
       <Dialog open={infoModalOpen} onOpenChange={setInfoModalOpen}>
         <DialogContent className="sm:max-w-[600px]">
           <DialogHeader>
-            <DialogTitle>About Nano Banana Infinimap</DialogTitle>
+            <DialogTitle>About HexNetok</DialogTitle>
             <DialogDescription>
               An AI-powered infinite canvas for generating seamless, neighbor-aware imagery
             </DialogDescription>
